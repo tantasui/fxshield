@@ -5,12 +5,12 @@ import {
   createIdempotencyKey,
   grantCommitment,
   verifyAgentCreateIntent,
-  type OwnerWallet,
+  verifyPasskeyChallenge,
   type Policy,
 } from "@near-intents-agent-api/sdk";
 import { parseUnits } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { follow, loadState, makeApi, need, ownerKey, saveState, sleep, step, StepFailed, supplierAddress } from "./lib/d1.ts";
+import { env, follow, loadState, makeApi, need, saveState, sleep, step, StepFailed, supplierAddress } from "./lib/d1.ts";
+import { softwarePasskey } from "./lib/passkey.ts";
 
 const GRANT_DAYS = 14; // covers the 15 Jan deadline
 
@@ -18,15 +18,13 @@ await step("d1-02", "Create the agent, its policy and its first grant.", async (
   const api = makeApi();
   const usdt = need(loadState().usdt, "Run d1:01 first.");
   const supplier = supplierAddress();
-  const account = privateKeyToAccount(ownerKey());
-  if (account.address.toLowerCase() === supplier)
-    throw new StepFailed("The owner and the supplier are the same address. Script 4 needs them to differ.");
+  const passkey = softwarePasskey(env("OWNER_PASSKEY_PRIVATE_KEY"));
 
   const network = await api.getNetwork();
   raw("supported_owner_types", network.supported_owner_types);
-  if (!(network.supported_owner_types as string[]).includes("evm"))
+  if (!(network.supported_owner_types as string[]).includes("passkey"))
     throw new StepFailed(
-      `The API does not accept EVM owners for new agents (owner_type_unsupported). It accepts: ${network.supported_owner_types.join(", ")}.`,
+      `The API does not accept passkey owners for new agents (owner_type_unsupported). It accepts: ${network.supported_owner_types.join(", ")}.`,
     );
 
   const policy: Policy = {
@@ -40,12 +38,6 @@ await step("d1-02", "Create the agent, its policy and its first grant.", async (
     destinations: { mode: "only", list: [{ action: "withdraw", chain: "bsc", address: supplier, memo: null }] },
     budget: { daily_usd: "25", weekly_usd: null, monthly_usd: null },
     timelock_ms: 0,
-  };
-  const owner: OwnerWallet = {
-    type: "evm",
-    address: account.address.toLowerCase(),
-    chain_id: 56,
-    public_key: `0x${account.publicKey.slice(4)}`.toLowerCase(), // drop the 0x04 prefix
   };
 
   // Saved before anything is sent, so a re-run repeats the same request instead of making a second agent.
@@ -68,23 +60,23 @@ await step("d1-02", "Create the agent, its policy and its first grant.", async (
       expires_at: create.grantExpiresAt,
     };
     const generated = await api.generateIntent(
-      { type: "agent_create", name: "ShieldTreasury day 1", owner, policy, grant },
+      { type: "agent_create", name: "ShieldTreasury day 1", owner: passkey.owner, policy, grant },
       { idempotencyKey: create.idempotencyKey },
     );
     raw("generated", generated);
 
-    // Wallets only show the owner a hash, so recompute it and compare the policy before signing.
+    // A passkey only signs a hash, so recompute it and compare the policy before signing.
     verifyAgentCreateIntent(generated, { grant });
     const shown = generated.preview.policy as Record<string, unknown> | null;
     for (const [field, value] of Object.entries(policy))
       if (!isDeepStrictEqual(shown?.[field], value))
         throw new StepFailed(`The policy to sign differs from the policy requested in "${field}". Nothing was signed.`);
 
-    if (generated.intent.standard !== "eip712")
-      throw new StepFailed(`Expected an eip712 payload, got ${generated.intent.standard}. Nothing was signed.`);
-    const signature = await account.signTypedData(
-      generated.intent.payload as unknown as Parameters<typeof account.signTypedData>[0],
-    );
+    if (generated.intent.standard !== "webauthn")
+      throw new StepFailed(`Expected a webauthn payload, got ${generated.intent.standard}. Nothing was signed.`);
+    if (!verifyPasskeyChallenge(generated))
+      throw new StepFailed("The passkey challenge does not match the request in the preview. Nothing was signed.");
+    const signedData = passkey.signIntent(generated.intent);
 
     // Saved before submitting: after a lost response, a re-run follows this intent.
     correlationId = generated.correlation_id;
@@ -94,10 +86,10 @@ await step("d1-02", "Create the agent, its policy and its first grant.", async (
       await api.submitIntent({
         type: generated.type,
         correlation_id: correlationId,
-        signed_data: { ...generated.intent, signature },
+        signed_data: signedData,
       }),
     );
-    note("The owner signed once, covering the policy and the grant.");
+    note("The owner passkey (software key, no browser prompt) signed once, covering the policy and the grant.");
   }
 
   const status = await follow(api, correlationId, 10 * 60_000);

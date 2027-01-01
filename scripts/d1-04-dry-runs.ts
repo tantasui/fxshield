@@ -1,14 +1,14 @@
 // Day 1, script 4: three withdraw dry runs. Nothing moves.
 import { createIdempotencyKey } from "@near-intents-agent-api/sdk";
 import { formatUnits, parseUnits } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { liveAgent, ownerKey, saveState, step, StepFailed, supplierAddress } from "./lib/d1.ts";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { liveAgent, saveState, step, StepFailed, supplierAddress } from "./lib/d1.ts";
 
 await step("d1-04", "Withdraw dry runs: allowed, unlisted address, over the per-payment cap.", async ({ raw, note }) => {
   const { usdt, agentId, assistant } = liveAgent();
   const supplier = supplierAddress();
-  // The unlisted address is the owner's own, so even a mistake could not pay a stranger.
-  const unlisted = privateKeyToAccount(ownerKey()).address.toLowerCase();
+  // A new random address, so it cannot be on the list. Its key is discarded: only ever dry-run it.
+  const unlisted = privateKeyToAccount(generatePrivateKey()).address.toLowerCase();
 
   const cases = [
     { name: "a", what: "1 USDT to the supplier", usdt: "1", recipient: supplier, expected: null },

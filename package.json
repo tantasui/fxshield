@@ -8,6 +8,7 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "d1:keygen": "tsx scripts/d1-keygen.ts",
     "d1:01": "tsx --env-file=.env scripts/d1-01-whoami-tokens.ts",
     "d1:02": "tsx --env-file=.env scripts/d1-02-create-agent.ts",
     "d1:03": "tsx --env-file=.env scripts/d1-03-deposit.ts",

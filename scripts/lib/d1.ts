@@ -28,12 +28,6 @@ export function supplierAddress(): `0x${string}` {
   return address.toLowerCase() as `0x${string}`;
 }
 
-export function ownerKey(): `0x${string}` {
-  const key = env("OWNER_EVM_PRIVATE_KEY");
-  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new StepFailed("OWNER_EVM_PRIVATE_KEY must be 0x plus 64 hex characters.");
-  return key as `0x${string}`;
-}
-
 /** Every amount that really moves must stay under 10 USDT. */
 export function liveAmount(usdt: string, decimals: number): string {
   const atomic = parseUnits(usdt, decimals);
@@ -87,7 +81,7 @@ export function liveAgent() {
 function redact(json: string): string {
   const secrets = [
     process.env.NEAR_INTENTS_AGENT_API_KEY?.trim(),
-    process.env.OWNER_EVM_PRIVATE_KEY?.trim(),
+    process.env.OWNER_PASSKEY_PRIVATE_KEY?.trim(),
     loadState().create?.grantToken,
   ];
   return secrets.reduce<string>((text, secret) => (secret ? text.replaceAll(secret, "[redacted]") : text), json);
