@@ -97,6 +97,13 @@ await step("d1-02", "Create the agent, its policy and its first grant.", async (
   if (status.status !== "SUCCESS") throw new StepFailed(`agent_create ended ${status.status}: ${status.failure_code ?? "no code"}`);
   const agentId = need(loadState().create?.agentId, "No agent id was saved.");
 
+  // The agent is never refused because of its grant: it is created without one, and grant_install says why.
+  if (status.type !== "agent_create") throw new StepFailed(`Expected an agent_create status, got ${status.type}.`);
+  const install = status.details.grant_install;
+  if (install !== "installed")
+    throw new StepFailed(`Agent ${agentId} was created, but its first grant was not installed: ${install ?? "no grant_install reported"}.`);
+  note(`First grant installed: \`${status.details.grant?.grant_id ?? "id not reported"}\`.`);
+
   // The policy is in force only when both are true.
   const deadline = Date.now() + 5 * 60_000;
   let current = await api.getPolicy(agentId);

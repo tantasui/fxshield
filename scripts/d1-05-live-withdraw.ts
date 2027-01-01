@@ -1,4 +1,5 @@
 // Day 1, script 5: pay one invoice for real, then verify its receipt the way a supplier would.
+import { createInterface } from "node:readline/promises";
 import { fetchWitnessCheckpoint, DEFAULT_BASE_URL, logTileReader, ReceiptNotCoveredError, verifyPaymentReceipt } from "@near-intents-agent-api/sdk";
 import { formatUnits } from "viem";
 import { follow, liveAgent, liveAmount, need, sleep, step, StepFailed, supplierAddress } from "./lib/d1.ts";
@@ -18,6 +19,23 @@ await step("d1-05", "Pay one invoice live and verify its receipt.", async ({ raw
 
   // The key comes from the invoice id, so paying the same invoice again returns the first payment.
   const idempotencyKey = `invoice-${INVOICE_ID}`;
+
+  // Real money: a person types "yes" first. Pass --yes to skip. With no terminal, the answer is empty and nothing is sent.
+  if (!process.argv.includes("--yes")) {
+    const prompt = createInterface({ input: process.stdin, output: process.stdout });
+    const question =
+      `\nLIVE on mainnet: pay invoice ${INVOICE_ID}, ${formatUnits(BigInt(amount), usdt.decimals)} USDT to ${recipient} on BSC.\n` +
+      `Idempotency-Key ${idempotencyKey}: if this invoice was already sent, the API returns that payment instead of paying again.\n` +
+      `Type "yes" to send: `;
+    // Closed input never answers question(), so a close counts as an empty answer.
+    const answer = await new Promise<string>((resolve) => {
+      prompt.once("close", () => resolve(""));
+      prompt.question(question).then(resolve, () => resolve(""));
+    });
+    prompt.close();
+    if (answer.trim() !== "yes") throw new StepFailed("Not confirmed. Nothing was sent.");
+  }
+
   const payment = await assistant.withdraw(
     agentId,
     { asset: usdt.asset_id, amount, chain: "bsc", recipient, reference: INVOICE_ID },
