@@ -1,0 +1,23 @@
+{
+  "token_count": 266,
+  "bsc_usdt": [
+    {
+      "asset_id": "nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near",
+      "symbol": "USDT",
+      "decimals": 18,
+      "blockchain": "bsc",
+      "price": 0.999056,
+      "price_updated_at": "2027-01-01T10:26:31.614Z",
+      "price_expires_at": "2027-01-01T10:36:31.614Z"
+    },
+    {
+      "asset_id": "nep245:v2_1.omni.hot.tg:56_2CMMyVTGZkeyNZTSvS5sarzfir6g",
+      "symbol": "USDT(DEPRECATED)",
+      "decimals": 18,
+      "blockchain": "bsc",
+      "price": 0.999056,
+      "price_updated_at": "2027-01-01T10:26:31.614Z",
+      "price_expires_at": "2027-01-01T10:36:31.614Z"
+    }
+  ]
+}
